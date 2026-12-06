@@ -83,6 +83,7 @@ class SenderSession(
   context: Context,
   private val projection: MediaProjection,
   private val target: ReceiverAddress,
+  private val onAudioAvailability: (Boolean) -> Unit,
   private val onEnded: () -> Unit,
 ) {
   private val appContext = context.applicationContext
@@ -479,6 +480,7 @@ class SenderSession(
     try {
       send(AudioConfig(Codecs.OPUS, AudioCapture.SAMPLE_RATE, AudioCapture.CHANNELS))
       audio = AudioCapture(projection, audioSink)
+      onAudioAvailability(true)
     } catch (e: Exception) {
       Log.w(TAG, "Audio capture unavailable, mirroring without sound", e)
       audio = null
@@ -644,6 +646,7 @@ class SenderSession(
       handler.post {
         audio?.stop()
         audio = null
+        onAudioAvailability(false)
       }
     }
   }

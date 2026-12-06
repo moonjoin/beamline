@@ -15,6 +15,10 @@
   <string name="pairing_channel">Pairing</string>
   <string name="pairing_notification_title">Pair with %1$s</string>
   <string name="stop">Stop</string>
+  <string name="mute_local">Mute this device while mirroring</string>
+  <string name="mute_local_explanation">Mute media sound after audio capture starts; restore the previous volume when mirroring ends unless you change it.</string>
+  <string name="show_settings">More settings</string>
+  <string name="hide_settings">Hide settings</string>
   <string name="tvs_on_network">TVs on your network</string>
   <string name="searching">Searching… Open Beamline on the TV.</string>
   <string name="manual_title">Or enter the TV\'s address</string>

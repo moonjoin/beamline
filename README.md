@@ -1,4 +1,36 @@
-# Beamline
+# Beamline 中文体验版
+
+基于 [LumpiLabs/beamline](https://github.com/LumpiLabs/beamline) 的局域网投屏应用，包含安卓手机端和电视接收端。本分支增加了简体中文界面，并调整了投屏时的声音和操作提示。
+
+## 下载与使用
+
+从本仓库的 [Releases](../../releases) 下载手机端和电视端 APK，分别安装到安卓手机或平板、安卓电视上。两台设备连接同一个局域网，在电视打开 Beamline，再在手机端选择电视并按提示完成配对和屏幕共享授权。
+
+- 手机端要求 Android 10 及以上，电视端要求 Android 7.1 及以上。
+- 安卓投屏时手机需要保持亮屏；视频是否允许采集取决于应用自身的限制。
+- 手机横竖屏切换时，电视画面会随之调整。电视端的画面比例选项和遥控器提示以界面显示为准。
+- 手机端新增“投屏时静音”选项，默认开启。启用后，应用会在音频采集可用时降低手机媒体音量，并尝试在结束投屏时恢复；投屏期间手动调整过音量时会尽量保留用户的选择。
+- 手机端的低频选项收在设置区域，电视端增加了遥控器操作提示。
+
+这是基于 debug 构建的体验版，不是上游官方发行版。不同设备的音频采集和音量控制可能有差异；异常退出后的音量恢复和电视遥控器交互仍需要更多设备验证。APK 与其他签名版本之间可能无法直接覆盖安装，请先确认是否需要保留应用数据。
+
+已在 REDMI K Pad 和 Android 8.0 电视上试用安卓投屏：横屏画面可以铺满电视，自动静音和结束投屏后的音量恢复也已实测通过。本分支的 iPhone、iPad、Mac 和 Windows 功能尚未重新验证。
+
+## 从源码构建
+
+需要 JDK 21、Android SDK platform 37 和 build tools 37.0.0。克隆时带上子模块：
+
+```bash
+git clone --recurse-submodules https://github.com/moonjoin/beamline.git
+cd beamline
+./gradlew :sender:assembleDebug :receiver:assembleDebug
+```
+
+构建产物位于 `sender/build/outputs/apk/debug/` 和 `receiver/build/outputs/apk/debug/`。开发要求、上游功能说明和许可证详见下文。
+
+---
+
+# Upstream README
 
 [![Build](https://github.com/LumpiLabs/beamline/actions/workflows/build.yml/badge.svg)](https://github.com/LumpiLabs/beamline/actions/workflows/build.yml)
 [![License: GPL v3](https://img.shields.io/badge/license-GPLv3-blue.svg)](LICENSE)

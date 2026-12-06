@@ -19,6 +19,7 @@ object SenderPrefs {
   private const val KEEP_AWAKE = "keep_awake"
   private const val HEVC = "hevc"
   private const val LOW_LATENCY = "low_latency"
+  private const val MUTE_LOCAL = "mute_local_audio"
   private const val PAIRED_RECEIVERS = "paired_receivers"
 
   @Volatile private var identity: Identity? = null
@@ -80,6 +81,10 @@ object SenderPrefs {
   fun lowLatency(context: Context): Boolean = prefs(context).getBoolean(LOW_LATENCY, false)
 
   fun setLowLatency(context: Context, lowLatency: Boolean) = prefs(context).edit { putBoolean(LOW_LATENCY, lowLatency) }
+
+  fun muteLocalAudio(context: Context): Boolean = prefs(context).getBoolean(MUTE_LOCAL, true)
+
+  fun setMuteLocalAudio(context: Context, enabled: Boolean) = prefs(context).edit { putBoolean(MUTE_LOCAL, enabled) }
 
   /** Random id the TV uses to recognize this phone when it reconnects after a lost connection. */
   @Synchronized

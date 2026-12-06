@@ -11,6 +11,8 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.media.projection.MediaProjectionManager
 import android.os.IBinder
+import android.os.Handler
+import android.os.Looper
 import android.os.PowerManager
 import androidx.core.content.IntentCompat
 import kotlinx.coroutines.MainScope
@@ -32,6 +34,9 @@ import kotlinx.coroutines.launch
 class MirrorService : Service() {
   @Volatile private var session: SenderSession? = null
   private var screenLock: PowerManager.WakeLock? = null
+  private lateinit var localAudioMute: LocalAudioMute
+  private var audioAvailable = false
+  private val mainHandler = Handler(Looper.getMainLooper())
   private val scope = MainScope()
 
   /** Set once the notification is the foreground one; touched on the main thread only. */
@@ -41,6 +46,8 @@ class MirrorService : Service() {
 
   override fun onCreate() {
     super.onCreate()
+    localAudioMute = LocalAudioMute(this)
+    localAudioMute.restore()
     scope.launch { MirrorState.status.collect(::showStatus) }
   }
 
@@ -55,6 +62,10 @@ class MirrorService : Service() {
     }
     if (intent?.action == ACTION_KEEP_AWAKE) {
       if (session != null) updateScreenLock() else stopSelf()
+      return START_NOT_STICKY
+    }
+    if (intent?.action == ACTION_MUTE_LOCAL) {
+      updateLocalAudio(MirrorState.status.value)
       return START_NOT_STICKY
     }
     val resultCode = intent?.getIntExtra(EXTRA_RESULT_CODE, 0) ?: 0
@@ -83,8 +94,17 @@ class MirrorService : Service() {
     // Mirroring to another TV replaces the session. The old one ending must not stop the service,
     // or the new session would go down with it.
     val previous = session
+    audioAvailable = false
+    localAudioMute.restore()
     lateinit var started: SenderSession
-    started = SenderSession(this, projection, target) { if (session === started) stopSelf() }
+    started = SenderSession(this, projection, target, { available ->
+      mainHandler.post {
+        if (session === started) {
+          audioAvailable = available
+          updateLocalAudio(MirrorState.status.value)
+        }
+      }
+    }) { if (session === started) stopSelf() }
     session = started
     previous?.stop(null)
     started.start()
@@ -97,15 +117,23 @@ class MirrorService : Service() {
     session = null
     screenLock?.release()
     screenLock = null
+    localAudioMute.restore()
     scope.cancel()
     super.onDestroy()
   }
 
   /** Brings the notification up to date with the session; the service ends with Idle and Failed. */
   private fun showStatus(status: MirrorStatus) {
+    updateLocalAudio(status)
     if (!inForeground) return
     val notification = notification(status) ?: return
     getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification)
+  }
+
+  private fun updateLocalAudio(status: MirrorStatus) {
+    val connected = status is MirrorStatus.Mirroring || status is MirrorStatus.Reconnecting
+    if (connected && audioAvailable && SenderPrefs.muteLocalAudio(this)) localAudioMute.mute()
+    else localAudioMute.restore()
   }
 
   /**
@@ -184,6 +212,7 @@ class MirrorService : Service() {
   companion object {
     private const val ACTION_STOP = "io.github.lumpilabs.beamline.sender.STOP"
     private const val ACTION_KEEP_AWAKE = "io.github.lumpilabs.beamline.sender.KEEP_AWAKE"
+    private const val ACTION_MUTE_LOCAL = "io.github.lumpilabs.beamline.sender.MUTE_LOCAL"
     private const val ACTION_PAIRING_ANSWER = "io.github.lumpilabs.beamline.sender.PAIRING_ANSWER"
     private const val EXTRA_MATCHES = "matches"
     private const val PAIRING_CHANNEL_ID = "pairing"
@@ -212,6 +241,10 @@ class MirrorService : Service() {
     /** Applies a changed [SenderPrefs.keepAwake] to the running session. */
     fun updateKeepAwake(context: Context) {
       context.startService(Intent(context, MirrorService::class.java).setAction(ACTION_KEEP_AWAKE))
+    }
+
+    fun updateLocalAudio(context: Context) {
+      context.startService(Intent(context, MirrorService::class.java).setAction(ACTION_MUTE_LOCAL))
     }
 
     /** The user's answer to the pairing question in the app: true when the TV shows the same code. */

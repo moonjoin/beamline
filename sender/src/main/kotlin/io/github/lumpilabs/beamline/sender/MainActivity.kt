@@ -63,6 +63,7 @@ class MainActivity : ComponentActivity() {
   private var keepAwake by mutableStateOf(true)
   private var hevc by mutableStateOf(false)
   private var lowLatency by mutableStateOf(false)
+  private var muteLocalAudio by mutableStateOf(true)
 
   private val requestPermissions =
     registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
@@ -78,6 +79,8 @@ class MainActivity : ComponentActivity() {
     keepAwake = SenderPrefs.keepAwake(this)
     hevc = SenderPrefs.hevc(this)
     lowLatency = SenderPrefs.lowLatency(this)
+    muteLocalAudio = SenderPrefs.muteLocalAudio(this)
+    if (!MirrorState.status.value.isActive) LocalAudioMute(this).restore()
     setContent {
       BeamlineTheme {
         val status by MirrorState.status.collectAsState()
@@ -90,6 +93,7 @@ class MainActivity : ComponentActivity() {
           keepAwake = keepAwake,
           hevc = hevc,
           lowLatency = lowLatency,
+          muteLocalAudio = muteLocalAudio,
           onConnect = { startActivity(CaptureActivity.intent(this, it)) },
           onStop = { MirrorService.stop(this) },
           onPairingAnswer = { MirrorService.answerPairing(this, it) },
@@ -97,9 +101,16 @@ class MainActivity : ComponentActivity() {
           onKeepAwakeChange = ::changeKeepAwake,
           onHevcChange = ::changeHevc,
           onLowLatencyChange = ::changeLowLatency,
+          onMuteLocalAudioChange = ::changeMuteLocalAudio,
         )
       }
     }
+  }
+
+  private fun changeMuteLocalAudio(enabled: Boolean) {
+    SenderPrefs.setMuteLocalAudio(this, enabled)
+    muteLocalAudio = enabled
+    if (MirrorState.status.value.isActive) MirrorService.updateLocalAudio(this)
   }
 
   private fun changeKeepAwake(enabled: Boolean) {
@@ -193,6 +204,7 @@ fun SenderScreen(
   keepAwake: Boolean,
   hevc: Boolean,
   lowLatency: Boolean,
+  muteLocalAudio: Boolean,
   onConnect: (ReceiverAddress) -> Unit,
   onStop: () -> Unit,
   onPairingAnswer: (Boolean) -> Unit,
@@ -200,7 +212,9 @@ fun SenderScreen(
   onKeepAwakeChange: (Boolean) -> Unit,
   onHevcChange: (Boolean) -> Unit,
   onLowLatencyChange: (Boolean) -> Unit,
+  onMuteLocalAudioChange: (Boolean) -> Unit,
 ) {
+  var settingsOpen by remember { mutableStateOf(false) }
   Scaffold { padding ->
     LazyColumn(
       modifier = Modifier.padding(padding).padding(horizontal = 16.dp),
@@ -214,12 +228,7 @@ fun SenderScreen(
         )
       }
       item { StatusCard(status, onStop, onPairingAnswer) }
-      if (onAddTile != null) {
-        item { AddTileCard(onAddTile) }
-      }
-      item { SwitchSetting(R.string.keep_awake, R.string.keep_awake_explanation, keepAwake, onKeepAwakeChange) }
-      item { SwitchSetting(R.string.hevc, R.string.hevc_explanation, hevc, onHevcChange) }
-      item { SwitchSetting(R.string.low_latency, R.string.low_latency_explanation, lowLatency, onLowLatencyChange) }
+      item { SwitchSetting(R.string.mute_local, R.string.mute_local_explanation, muteLocalAudio, onMuteLocalAudioChange) }
       if (!localNetworkAllowed) {
         item { Text(stringResource(R.string.local_network_needed), style = MaterialTheme.typography.bodyMedium) }
       }
@@ -237,7 +246,18 @@ fun SenderScreen(
           modifier = Modifier.clickable { onConnect(receiver) },
         )
       }
-      item { ManualAddress(onConnect) }
+      item {
+        OutlinedButton(onClick = { settingsOpen = !settingsOpen }) {
+          Text(stringResource(if (settingsOpen) R.string.hide_settings else R.string.show_settings))
+        }
+      }
+      if (settingsOpen) {
+        if (onAddTile != null) item { AddTileCard(onAddTile) }
+        item { SwitchSetting(R.string.keep_awake, R.string.keep_awake_explanation, keepAwake, onKeepAwakeChange) }
+        item { SwitchSetting(R.string.hevc, R.string.hevc_explanation, hevc, onHevcChange) }
+        item { SwitchSetting(R.string.low_latency, R.string.low_latency_explanation, lowLatency, onLowLatencyChange) }
+        item { ManualAddress(onConnect) }
+      }
       item {
         Text(
           stringResource(R.string.protocol_version, Protocol.VERSION),
@@ -369,6 +389,7 @@ private fun SenderScreenPreview() {
       keepAwake = true,
       hevc = false,
       lowLatency = false,
+      muteLocalAudio = true,
       onConnect = {},
       onStop = {},
       onPairingAnswer = {},
@@ -376,6 +397,7 @@ private fun SenderScreenPreview() {
       onKeepAwakeChange = {},
       onHevcChange = {},
       onLowLatencyChange = {},
+      onMuteLocalAudioChange = {},
     )
   }
 }

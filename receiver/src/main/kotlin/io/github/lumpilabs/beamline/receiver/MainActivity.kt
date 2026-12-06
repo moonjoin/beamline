@@ -258,8 +258,8 @@ fun ReceiverScreen(
       PairingScreen(state)
     } else if (!streaming) {
       StatusScreen(state, tvName)
-    } else if (aspect >= MIN_FILL_ASPECT) {
-      ZoomHint(fill, Modifier.align(Alignment.BottomCenter))
+    } else {
+      ZoomHint(fill, aspect >= MIN_FILL_ASPECT, Modifier.align(Alignment.BottomCenter))
     }
     if (streaming && stats != null) {
       StatsOverlay(stats, (state as ReceiverState.Connected).senderName, Modifier.align(Alignment.TopStart))
@@ -340,7 +340,7 @@ private fun StatsRow(@StringRes label: Int, value: String) {
 
 /** Shows for a few seconds when the picture starts and after each OK press. */
 @Composable
-private fun ZoomHint(fill: Boolean, modifier: Modifier) {
+private fun ZoomHint(fill: Boolean, canFill: Boolean, modifier: Modifier) {
   var visible by remember { mutableStateOf(true) }
   LaunchedEffect(fill) {
     visible = true
@@ -349,7 +349,7 @@ private fun ZoomHint(fill: Boolean, modifier: Modifier) {
   }
   if (!visible) return
   Text(
-    stringResource(if (fill) R.string.hint_fill else R.string.hint_fit),
+    stringResource(if (!canFill) R.string.hint_stats_only else if (fill) R.string.hint_fill else R.string.hint_fit),
     style = MaterialTheme.typography.bodyLarge,
     color = Color.White,
     modifier = modifier
@@ -361,7 +361,7 @@ private fun ZoomHint(fill: Boolean, modifier: Modifier) {
 
 /** Wider than a 4:3 iPad (1.33) or a 3:2 laptop: those are shown whole, as filling would cut off a quarter. */
 private const val MIN_FILL_ASPECT = 1.5f
-private const val HINT_MS = 4_000L
+private const val HINT_MS = 6_000L
 
 @Composable
 private fun VideoSurface(modifier: Modifier, onSurface: (Surface?) -> Unit) {
